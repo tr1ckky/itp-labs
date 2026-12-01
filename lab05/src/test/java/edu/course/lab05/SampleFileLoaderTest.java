@@ -184,4 +184,25 @@ class SampleFileLoaderTest {
         );
         assertNotNull(exception.getCause());
     }
+
+    @Test
+    void shouldSupportQuotedFieldsWithSemicolonInside(@TempDir Path tempDir) throws IOException {
+        Path file = tempDir.resolve("quoted.txt");
+        Files.write(
+                file,
+                List.of(
+                        HEADER,
+                        "S-801;\"cat;dog\";\"cam-1;cam-2\";128;READY"
+                ),
+                StandardCharsets.UTF_8
+        );
+
+        SampleFileLoader loader = new SampleFileLoader();
+        LoadResult<SampleItem> result = loader.load(file);
+
+        assertEquals(1, result.getItems().size());
+        assertEquals(0, result.getErrors().size());
+        assertEquals("cat;dog", result.getItems().get(0).getLabel());
+        assertEquals("cam-1;cam-2", result.getItems().get(0).getSource());
+    }
 }

@@ -43,21 +43,28 @@ public final class SampleFileLoader {
                 continue;
             }
 
-            String[] parts = line.split(";", -1);
-            if (parts.length != EXPECTED_COLUMNS) {
+            List<String> parsedFields;
+            try {
+                parsedFields = parseLine(line);
+            } catch (IllegalArgumentException e) {
+                errors.add(new ValidationError(lineNumber, "line", e.getMessage()));
+                continue;
+            }
+
+            if (parsedFields.size() != EXPECTED_COLUMNS) {
                 errors.add(new ValidationError(
                         lineNumber,
                         "line",
-                        "Ожидалось полей: " + EXPECTED_COLUMNS + ", получено: " + parts.length
+                        "Ожидалось полей: " + EXPECTED_COLUMNS + ", получено: " + parsedFields.size()
                 ));
                 continue;
             }
 
-            String id = parts[0].trim();
-            String label = parts[1].trim();
-            String source = parts[2].trim();
-            String featureCountRaw = parts[3].trim();
-            String statusRaw = parts[4].trim();
+            String id = parsedFields.get(0).trim();
+            String label = parsedFields.get(1).trim();
+            String source = parsedFields.get(2).trim();
+            String featureCountRaw = parsedFields.get(3).trim();
+            String statusRaw = parsedFields.get(4).trim();
 
             boolean rowInvalid = false;
 
@@ -121,5 +128,35 @@ public final class SampleFileLoader {
         }
 
         return new LoadResult<>(items, errors);
+    }
+
+    private List<String> parseLine(String line) {
+        List<String> fields = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inQuotes = false;
+
+        for (int idx = 0; idx < line.length(); idx++) {
+            char ch = line.charAt(idx);
+            if (ch == '"') {
+                if (inQuotes && idx + 1 < line.length() && line.charAt(idx + 1) == '"') {
+                    current.append('"');
+                    idx++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (ch == ';' && !inQuotes) {
+                fields.add(current.toString());
+                current.setLength(0);
+            } else {
+                current.append(ch);
+            }
+        }
+
+        if (inQuotes) {
+            throw new IllegalArgumentException("Незакрытые двойные кавычки в строке");
+        }
+
+        fields.add(current.toString());
+        return fields;
     }
 }
