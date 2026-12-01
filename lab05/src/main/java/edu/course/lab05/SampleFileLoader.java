@@ -45,17 +45,79 @@ public final class SampleFileLoader {
 
             String[] parts = line.split(";", -1);
             if (parts.length != EXPECTED_COLUMNS) {
+                errors.add(new ValidationError(
+                        lineNumber,
+                        "line",
+                        "Ожидалось полей: " + EXPECTED_COLUMNS + ", получено: " + parts.length
+                ));
                 continue;
             }
 
             String id = parts[0].trim();
             String label = parts[1].trim();
             String source = parts[2].trim();
-            int featureCount = Integer.parseInt(parts[3].trim());
-            SampleStatus status = SampleStatus.valueOf(parts[4].trim());
+            String featureCountRaw = parts[3].trim();
+            String statusRaw = parts[4].trim();
 
-            SampleItem item = new SampleItem(id, label, source, featureCount, status);
-            items.add(item);
+            boolean rowInvalid = false;
+
+            if (id.isEmpty()) {
+                errors.add(new ValidationError(lineNumber, "id", "Поле id не должно быть пустым"));
+                rowInvalid = true;
+            }
+            if (label.isEmpty()) {
+                errors.add(new ValidationError(lineNumber, "label", "Поле label не должно быть пустым"));
+                rowInvalid = true;
+            }
+            if (source.isEmpty()) {
+                errors.add(new ValidationError(lineNumber, "source", "Поле source не должно быть пустым"));
+                rowInvalid = true;
+            }
+
+            int featureCount = 0;
+            if (featureCountRaw.isEmpty()) {
+                errors.add(new ValidationError(lineNumber, "featureCount", "Поле featureCount не должно быть пустым"));
+                rowInvalid = true;
+            } else {
+                try {
+                    featureCount = Integer.parseInt(featureCountRaw);
+                } catch (NumberFormatException e) {
+                    errors.add(new ValidationError(
+                            lineNumber,
+                            "featureCount",
+                            "Некорректное целое число: " + featureCountRaw
+                    ));
+                    rowInvalid = true;
+                }
+            }
+
+            SampleStatus status = null;
+            if (statusRaw.isEmpty()) {
+                errors.add(new ValidationError(lineNumber, "status", "Поле status не должно быть пустым"));
+                rowInvalid = true;
+            } else {
+                try {
+                    status = SampleStatus.valueOf(statusRaw);
+                } catch (IllegalArgumentException e) {
+                    errors.add(new ValidationError(
+                            lineNumber,
+                            "status",
+                            "Неизвестный статус: " + statusRaw
+                    ));
+                    rowInvalid = true;
+                }
+            }
+
+            if (rowInvalid) {
+                continue;
+            }
+
+            try {
+                SampleItem item = new SampleItem(id, label, source, featureCount, status);
+                items.add(item);
+            } catch (IllegalArgumentException e) {
+                errors.add(new ValidationError(lineNumber, "item", e.getMessage()));
+            }
         }
 
         return new LoadResult<>(items, errors);
