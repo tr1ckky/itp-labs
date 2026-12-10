@@ -3,7 +3,9 @@ package edu.course.lab08;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 
 /** Учебный каркас: оба метода реализует студент в ЛР 8. */
 public final class BatchProcessor<T, R> {
@@ -31,6 +33,33 @@ public final class BatchProcessor<T, R> {
             List<T> inputs,
             TaskFunction<T, R> function,
             ExecutorService executor) throws InterruptedException {
-        throw new UnsupportedOperationException("Implement in lab08");
+        Objects.requireNonNull(inputs, "inputs");
+        Objects.requireNonNull(function, "function");
+        Objects.requireNonNull(executor, "executor");
+
+        List<Future<R>> futures = new ArrayList<>(inputs.size());
+        for (int i = 0; i < inputs.size(); i++) {
+            final T item = inputs.get(i);
+            futures.add(executor.submit(() -> function.apply(item)));
+        }
+
+        List<TaskResult<R>> results = new ArrayList<>(inputs.size());
+        for (int i = 0; i < futures.size(); i++) {
+            Future<R> future = futures.get(i);
+            try {
+                R value = future.get();
+                results.add(TaskResult.success(i, value));
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw ex;
+            } catch (ExecutionException ex) {
+                Throwable cause = ex.getCause();
+                Exception error = (cause instanceof Exception exception)
+                        ? exception
+                        : new RuntimeException(cause != null ? cause : ex);
+                results.add(TaskResult.failure(i, error));
+            }
+        }
+        return results;
     }
 }
