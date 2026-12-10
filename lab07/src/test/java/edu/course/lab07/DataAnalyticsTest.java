@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
@@ -146,5 +147,29 @@ class DataAnalyticsTest {
         assertEquals(Map.of("normal", 1L), analytics.countByLabel(input));
         assertEquals(Optional.of(single), analytics.findMaxFeatureSample(input));
         assertEquals(List.of(single), analytics.sortByFeatureCountDescThenSource(input));
+        assertEquals(List.of("NORMAL"), analytics.topLabels(input, 3));
+    }
+
+    @Test
+    void shouldReturnTopNLabelsByFrequencyThenAlphabeticallyWithoutMutatingInput() {
+        List<ObservationSample> input = new ArrayList<>(List.of(
+                new ObservationSample("VALID", "cam-1", "normal", 16),
+                new ObservationSample("VALID", "cam-2", "anomaly", 32),
+                new ObservationSample("RAW", "lidar-1", "normal", 64),
+                new ObservationSample("VALID", "radar-1", "drift", 24),
+                new ObservationSample("RAW", "cam-3", "drift", 16),
+                new ObservationSample("VALID", "cam-4", "normal", 20)
+        ));
+        List<ObservationSample> snapshot = List.copyOf(input);
+
+        // NORMAL: 3, DRIFT: 2, ANOMALY: 1 -> топ-2 по частоте: NORMAL, DRIFT
+        assertEquals(List.of("NORMAL", "DRIFT"), analytics.topLabels(input, 2));
+        assertEquals(List.of(), analytics.topLabels(input, 0));
+        assertEquals(snapshot, input);
+    }
+
+    @Test
+    void shouldThrowWhenTopNIsNegative() {
+        assertThrows(IllegalArgumentException.class, () -> analytics.topLabels(List.of(), -1));
     }
 }

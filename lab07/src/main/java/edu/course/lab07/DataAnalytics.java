@@ -59,4 +59,38 @@ public class DataAnalytics {
                 .sorted(byTwoKeys)
                 .toList();
     }
+
+    public List<String> topLabels(List<ObservationSample> samples, int n) {
+        Objects.requireNonNull(samples, "samples must not be null");
+        if (n < 0) {
+            throw new IllegalArgumentException("n must not be negative");
+        }
+        if (n == 0) {
+            return List.of();
+        }
+
+        Map<String, Long> frequencies = samples.stream()
+                .map(ObservationSample::label)
+                .map(String::trim)
+                .filter(label -> !label.isEmpty())
+                .map(String::toUpperCase)
+                .collect(Collectors.groupingBy(
+                        label -> label,
+                        Collectors.counting()
+                ));
+
+        return frequencies.entrySet().stream()
+                .sorted(this::compareEntries)
+                .limit(n)
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    private int compareEntries(Map.Entry<String, Long> first, Map.Entry<String, Long> second) {
+        int byFrequencyDesc = Long.compare(second.getValue(), first.getValue());
+        if (byFrequencyDesc != 0) {
+            return byFrequencyDesc;
+        }
+        return first.getKey().compareTo(second.getKey());
+    }
 }
