@@ -3,6 +3,7 @@ package edu.course.lab07;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -93,5 +94,29 @@ class DataAnalyticsTest {
     @Test
     void shouldReturnEmptyMapWhenCountingEmptyInput() {
         assertTrue(analytics.countByLabel(List.of()).isEmpty());
+    }
+
+    @Test
+    void shouldFindSampleWithMaxFeatureCountWhenPresent() {
+        ObservationSample expectedMax = new ObservationSample("VALID", "lidar-1", "anomaly", 128);
+        List<ObservationSample> input = new ArrayList<>(List.of(
+                new ObservationSample("VALID", "cam-1", "normal", 16),
+                expectedMax,
+                new ObservationSample("RAW", "cam-2", "drift", 64)
+        ));
+        List<ObservationSample> snapshot = List.copyOf(input);
+
+        Optional<ObservationSample> maxSample = analytics.findMaxFeatureSample(input);
+
+        assertTrue(maxSample.isPresent());
+        assertEquals(expectedMax, maxSample.orElseThrow());
+        assertEquals(snapshot, input);
+    }
+
+    @Test
+    void shouldReturnEmptyOptionalWhenFindingMaxInEmptyInput() {
+        Optional<ObservationSample> maxSample = analytics.findMaxFeatureSample(List.of());
+
+        assertTrue(maxSample.isEmpty());
     }
 }

@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 public class DataAnalytics {
@@ -37,5 +38,12 @@ public class DataAnalytics {
                         ObservationSample::label,
                         Collectors.counting()
                 ));
+    }
+
+    public Optional<ObservationSample> findMaxFeatureSample(List<ObservationSample> samples) {
+        Objects.requireNonNull(samples, "samples must not be null");
+
+        return samples.stream()
+                .max(Comparator.comparingInt(ObservationSample::featureCount));
     }
 }
