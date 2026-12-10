@@ -7,6 +7,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
@@ -169,6 +171,63 @@ class BatchProcessorTest {
             assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
             assertTrue(executor.isShutdown());
         }
+    }
+
+    @Test
+    void shouldCancelRemainingFuturesWhenInterrupted() throws Exception {
+        CountDownLatch firstStarted = new CountDownLatch(1);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+        AtomicBoolean secondInterrupted = new AtomicBoolean(false);
+
+        BatchProcessor<Integer, String> cancellableProcessor = new BatchProcessor<>();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        Thread callerThread = Thread.currentThread();
+
+        Thread interrupter = new Thread(() -> {
+            try {
+                assertTrue(firstStarted.await(5, TimeUnit.SECONDS));
+                assertTrue(secondStarted.await(5, TimeUnit.SECONDS));
+                callerThread.interrupt();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        interrupter.start();
+
+        try {
+            assertThrows(
+                    InterruptedException.class,
+                    () -> cancellableProcessor.processConcurrently(
+                            List.of(0, 1),
+                            index -> {
+                                if (index == 0) {
+                                    firstStarted.countDown();
+                                    Thread.sleep(10_000);
+                                    return "first";
+                                }
+                                secondStarted.countDown();
+                                try {
+                                    Thread.sleep(10_000);
+                                    return "second";
+                                } catch (InterruptedException ie) {
+                                    secondInterrupted.set(true);
+                                    Thread.currentThread().interrupt();
+                                    throw ie;
+                                }
+                            },
+                            executor
+                    )
+            );
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            // Сбрасываем флаг прерывания вызывающего потока перед корректным завершением executor
+            Thread.interrupted();
+            interrupter.join(5_000L);
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+
+        assertTrue(secondInterrupted.get());
     }
 
     private void assertSuccessfulStats(List<TaskResult<DatasetChunkStats>> results) {

@@ -50,6 +50,7 @@ public final class BatchProcessor<T, R> {
                 R value = future.get();
                 results.add(TaskResult.success(i, value));
             } catch (InterruptedException ex) {
+                cancelRemainingFutures(futures);
                 Thread.currentThread().interrupt();
                 throw ex;
             } catch (ExecutionException ex) {
@@ -61,5 +62,13 @@ public final class BatchProcessor<T, R> {
             }
         }
         return results;
+    }
+
+    private void cancelRemainingFutures(List<Future<R>> futures) {
+        for (Future<R> future : futures) {
+            if (!future.isDone()) {
+                future.cancel(true);
+            }
+        }
     }
 }
