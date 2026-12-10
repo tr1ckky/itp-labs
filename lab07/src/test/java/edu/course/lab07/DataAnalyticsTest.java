@@ -119,4 +119,32 @@ class DataAnalyticsTest {
 
         assertTrue(maxSample.isEmpty());
     }
+
+    @Test
+    void shouldSortByFeatureCountDescThenSourceWhenPrimaryKeysTie() {
+        ObservationSample s1 = new ObservationSample("VALID", "radar-b", "normal", 64);
+        ObservationSample s2 = new ObservationSample("VALID", "cam-a", "anomaly", 64);
+        ObservationSample s3 = new ObservationSample("RAW", "mic-1", "drift", 128);
+        ObservationSample s4 = new ObservationSample("VALID", "cam-c", "normal", 16);
+
+        List<ObservationSample> input = new ArrayList<>(List.of(s1, s2, s3, s4));
+        List<ObservationSample> snapshot = List.copyOf(input);
+
+        List<ObservationSample> sorted = analytics.sortByFeatureCountDescThenSource(input);
+
+        assertEquals(List.of(s3, s2, s1, s4), sorted);
+        assertEquals(snapshot, input);
+    }
+
+    @Test
+    void shouldHandleSingleElementListAcrossMethods() {
+        ObservationSample single = new ObservationSample("VALID", "cam-1", "normal", 32);
+        List<ObservationSample> input = List.of(single);
+
+        assertEquals(List.of(single), analytics.filterByStatus(input, "VALID"));
+        assertEquals(List.of("NORMAL"), analytics.sortedNormalizedLabels(input));
+        assertEquals(Map.of("normal", 1L), analytics.countByLabel(input));
+        assertEquals(Optional.of(single), analytics.findMaxFeatureSample(input));
+        assertEquals(List.of(single), analytics.sortByFeatureCountDescThenSource(input));
+    }
 }

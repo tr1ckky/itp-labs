@@ -46,4 +46,17 @@ public class DataAnalytics {
         return samples.stream()
                 .max(Comparator.comparingInt(ObservationSample::featureCount));
     }
+
+    public List<ObservationSample> sortByFeatureCountDescThenSource(List<ObservationSample> samples) {
+        Objects.requireNonNull(samples, "samples must not be null");
+
+        Comparator<ObservationSample> byTwoKeys = Comparator
+                .comparingInt(ObservationSample::featureCount)
+                .reversed()
+                .thenComparing(ObservationSample::source);
+
+        return samples.stream()
+                .sorted(byTwoKeys)
+                .toList();
+    }
 }
