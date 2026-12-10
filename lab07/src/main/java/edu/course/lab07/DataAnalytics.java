@@ -1,7 +1,10 @@
 package edu.course.lab07;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 public class DataAnalytics {
 
@@ -12,5 +15,27 @@ public class DataAnalytics {
         return samples.stream()
                 .filter(sample -> sample.status().equals(status))
                 .toList();
+    }
+
+    public List<String> sortedNormalizedLabels(List<ObservationSample> samples) {
+        Objects.requireNonNull(samples, "samples must not be null");
+
+        return samples.stream()
+                .map(ObservationSample::label)
+                .map(String::trim)
+                .filter(label -> !label.isEmpty())
+                .map(String::toUpperCase)
+                .sorted(Comparator.naturalOrder())
+                .toList();
+    }
+
+    public Map<String, Long> countByLabel(List<ObservationSample> samples) {
+        Objects.requireNonNull(samples, "samples must not be null");
+
+        return samples.stream()
+                .collect(Collectors.groupingBy(
+                        ObservationSample::label,
+                        Collectors.counting()
+                ));
     }
 }
